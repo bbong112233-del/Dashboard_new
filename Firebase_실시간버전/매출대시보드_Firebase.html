@@ -157,6 +157,8 @@ tbody td{padding:8px 10px;color:#202124;vertical-align:middle}
 
 /* ══ DRILL MODAL TABLE ══ */
 #drill-modal table th{padding:7px 8px;white-space:nowrap;font-size:11px}
+th.col-drop-mark{box-shadow:inset 0 -3px 0 #1a73e8}
+th.col-move-th:active{cursor:grabbing}
 #drill-modal table td{padding:7px 8px;white-space:nowrap;font-size:12px}
 #drill-modal table{font-size:12px;table-layout:auto}
 
@@ -5171,22 +5173,8 @@ function _brandAgg(rows){
 function _brandRateColor(rate){ return rate>=100?'#0f9d58':rate>=80?'#f9ab00':'#d93025'; }
 function _brandDiffCell(v){ var s=v>=0?'+':''; return '<td style="text-align:right;color:'+(v>=0?'#0f9d58':'#d93025')+'">'+s+Math.round(v).toLocaleString()+'원</td>'; }
 function _brandCntDiffCell(v){ var s=v>=0?'+':''; return '<td style="text-align:right;color:'+(v>=0?'#0f9d58':'#d93025')+'">'+s+v+'개</td>'; }
-function _brandMetricsRow(label, m, trAttr){
-  var target=m.cmp*1.3, diff=m.cur-m.cmp, rate=target>0?(m.cur/target*100):null, gr=growth(m.cur,m.cmp), fdiff=m.firmCur-m.firmPrev;
-  return '<tr '+(trAttr||'')+'>'
-    +'<td><b>'+v3_esc(label)+'</b></td>'
-    +'<td style="text-align:right;color:#80868b">'+fmtW(m.cmp)+'</td>'
-    +'<td style="text-align:right;color:#1a73e8">'+fmtW(target)+'</td>'
-    +'<td style="text-align:right;font-weight:700">'+fmtW(m.cur)+'</td>'
-    + _brandDiffCell(diff)
-    +'<td style="text-align:right;font-weight:700;color:'+(rate!=null?_brandRateColor(rate):'#9aa0a6')+'">'+(rate!=null?rate.toFixed(1)+'%':'-')+'</td>'
-    +'<td style="text-align:right">'+gRow(gr)+'</td>'
-    +'<td style="text-align:right;color:#80868b">'+m.firmPrev+'개</td>'
-    +'<td style="text-align:right;font-weight:700">'+m.firmCur+'개</td>'
-    + _brandCntDiffCell(fdiff)
-    +'</tr>';
-}
-var BRAND_THEAD='<tr><th>브랜드</th><th style="text-align:right">전년 매출액</th><th style="text-align:right">매출액 목표</th><th style="text-align:right">매출액</th><th style="text-align:right">매출액 증감</th><th style="text-align:right">목표 달성율</th><th style="text-align:right">성장율</th><th style="text-align:right">전년 거래처수</th><th style="text-align:right">거래처수</th><th style="text-align:right">거래처수 증감</th></tr>';
+function _brandMetricsRow(label, m, trAttr){ return _metricsRowBy('brand', label, m, trAttr); }
+
 
 // 관리 대상 브랜드(이 목록·순서대로만 출력)
 var BRAND_LIST=['계양','디월트','마끼다','밀워키','보쉬','아임삭'];
@@ -5200,7 +5188,7 @@ function _brandNorm(v){
 }
 window.renderBrandSheet=function(){
   var tb=document.getElementById('brand-tbody'); if(!tb) return;
-  var thead=document.getElementById('brand-thead'); if(thead) thead.innerHTML=BRAND_THEAD;
+  var thead=document.getElementById('brand-thead'); if(thead) thead.innerHTML=_theadBy('brand','브랜드');
   var rows=_brandRows();
   var groups={};
   rows.forEach(function(r){ var b=_brandNorm(r.brand); if(!b) return; (groups[b]=groups[b]||[]).push(r); });
@@ -5218,8 +5206,117 @@ window.renderBrandSheet=function(){
 };
 
 // ── 브랜드/카테고리 코스별 팝업 정렬 공용 렌더러 ──
-var _BRAND_MPOP_COLS=[{k:'cmp',label:'전년 매출액'},{k:'target',label:'매출액 목표'},{k:'cur',label:'매출액'},{k:'diff',label:'매출액 증감'},{k:'rate',label:'목표 달성율'},{k:'gr',label:'성장율'},{k:'firmPrev',label:'전년 거래처수'},{k:'firmCur',label:'거래처수'},{k:'fdiff',label:'거래처수 증감'}];
-var _CAT_MPOP_COLS=[{k:'cmp',label:'전년 매출액'},{k:'target',label:'매출액 목표'},{k:'cur',label:'매출액'},{k:'diff',label:'매출액 증감'},{k:'rate',label:'목표 달성율'},{k:'gr',label:'성장율'},{k:'firmPrev',label:'전년 거래처수'},{k:'ftarget',label:'거래처수 목표'},{k:'firmCur',label:'거래처수'},{k:'frate',label:'거래처 달성율'},{k:'fdiff',label:'거래처수 증감'}];
+// ══ 표의 열 정의 ══════════════════════════════════════════
+//   머리글과 본문이 '같은 목록'을 보고 그린다. 순서를 바꿔도 숫자가 어긋나지 않는다.
+//   (예전에는 머리글만 배열이고 본문 <td> 순서는 함수에 박혀 있었다)
+var _COLDEF={
+  cmp:      {label:'전년 매출액',   cell:function(m,o){ return '<td style="text-align:right;color:#80868b">'+fmtW(m.cmp)+'</td>'; }},
+  target:   {label:'매출액 목표',   cell:function(m,o){ return '<td style="text-align:right;color:#1a73e8">'+fmtW(m.cmp*o.mult)+'</td>'; }},
+  cur:      {label:'매출액',        cell:function(m,o){ return '<td style="text-align:right;font-weight:700">'+fmtW(m.cur)+'</td>'; }},
+  diff:     {label:'매출액 증감',   cell:function(m,o){ return _brandDiffCell(m.cur-m.cmp); }},
+  rate:     {label:'목표 달성율',   cell:function(m,o){ var t=m.cmp*o.mult, r=t>0?(m.cur/t*100):null;
+                 return '<td style="text-align:right;font-weight:700;color:'+(r!=null?_brandRateColor(r):'#9aa0a6')+'">'+(r!=null?r.toFixed(1)+'%':'-')+'</td>'; }},
+  gr:       {label:'성장율',        cell:function(m,o){ return '<td style="text-align:right">'+gRow(growth(m.cur,m.cmp))+'</td>'; }},
+  firmPrev: {label:'전년 거래처수', cell:function(m,o){ return '<td style="text-align:right;color:#80868b">'+m.firmPrev+'개</td>'; }},
+  ftarget:  {label:'거래처수 목표', cell:function(m,o){ return '<td style="text-align:right;color:#1a73e8">'+Math.round(m.firmPrev*o.mult)+'개</td>'; }},
+  firmCur:  {label:'거래처수',      cell:function(m,o){ return '<td style="text-align:right;font-weight:700">'+m.firmCur+'개</td>'; }},
+  frate:    {label:'거래처 달성율', cell:function(m,o){ var t=m.firmPrev*o.mult, r=t>0?(m.firmCur/t*100):null;
+                 return '<td style="text-align:right;font-weight:700;color:'+(r!=null?_brandRateColor(r):'#9aa0a6')+'">'+(r!=null?r.toFixed(1)+'%':'-')+'</td>'; }},
+  fdiff:    {label:'거래처수 증감', cell:function(m,o){ return _brandCntDiffCell(m.firmCur-m.firmPrev); }}
+};
+var _COLS_DEFAULT={
+  brand:['cmp','target','cur','diff','rate','gr','firmPrev','firmCur','fdiff'],
+  cat:  ['cmp','target','cur','diff','rate','gr','firmPrev','ftarget','firmCur','frate','fdiff']
+};
+var _COLMULT={brand:1.3, cat:1.17};
+// 열 순서는 이 컴퓨터에만 저장한다 (팀 공유 아님)
+var _COLORD_LSKEY='col_order';
+function _colOrdAll(){ try{ return JSON.parse(localStorage.getItem(_COLORD_LSKEY)||'{}')||{}; }catch(e){ return {}; } }
+function _colOrder(kind){
+  var def=_COLS_DEFAULT[kind]||[], saved=_colOrdAll()[kind];
+  if(!Array.isArray(saved)) return def.slice();
+  var out=saved.filter(function(k){ return def.indexOf(k)>=0; });      // 모르는 열은 버린다
+  def.forEach(function(k){ if(out.indexOf(k)<0) out.push(k); });       // 새로 생긴 열은 뒤에 붙인다
+  return out;
+}
+function _colOrderSave(kind,arr){ try{ var o=_colOrdAll(); o[kind]=arr; localStorage.setItem(_COLORD_LSKEY,JSON.stringify(o)); }catch(e){} }
+function _colOrderReset(kind){ try{ var o=_colOrdAll(); delete o[kind]; localStorage.setItem(_COLORD_LSKEY,JSON.stringify(o)); }catch(e){} }
+function _colOrderCustom(kind){ return JSON.stringify(_colOrder(kind))!==JSON.stringify(_COLS_DEFAULT[kind]||[]); }
+function _colsOf(kind){ return _colOrder(kind).map(function(k){ return {k:k,label:_COLDEF[k].label}; }); }
+
+// 머리글 — 시트(st 없음)와 팝업(st 있으면 정렬 화살표) 공용
+function _theadBy(kind,firstCol,st){
+  var reset=_colOrderCustom(kind)
+    ? ' <span class="col-reset-btn" data-colkind="'+kind+'" title="열 순서를 처음으로 되돌립니다" style="cursor:pointer;color:#9aa0a6;font-weight:400">↺</span>' : '';
+  var h='<tr><th style="white-space:nowrap">'+firstCol+reset+'</th>';
+  _colsOf(kind).forEach(function(c){
+    var active=!!(st&&st.key===c.k), arrow=st?(active?(st.dir<0?' ▼':' ▲'):' ↕'):'';
+    h+='<th class="col-move-th'+(st?' mpop-sort-th':'')+'" draggable="true" data-colkind="'+kind+'" data-colk="'+c.k+'"'
+      +(st?' data-mpk="'+c.k+'"':'')
+      +' title="끌어서 열 순서 바꾸기'+(st?' · 클릭하면 정렬':'')+'"'
+      +' style="text-align:right;cursor:'+(st?'pointer':'grab')+';user-select:none;white-space:nowrap;'+(active?'color:#1a73e8':'')+'">'
+      +c.label+(st?'<span style="font-size:10px;color:#9aa0a6">'+arrow+'</span>':'')+'</th>';
+  });
+  return h+'</tr>';
+}
+function _metricsRowBy(kind,label,m,trAttr){
+  var o={mult:_COLMULT[kind]||1};
+  return '<tr '+(trAttr||'')+'><td><b>'+v3_esc(label)+'</b></td>'
+    + _colOrder(kind).map(function(k){ return _COLDEF[k].cell(m,o); }).join('') + '</tr>';
+}
+// 열 순서가 바뀌면 보고 있던 화면만 다시 그린다
+function _colRerender(kind){
+  if(kind==='brand' && typeof window.renderBrandSheet==='function') window.renderBrandSheet();
+  if(kind==='cat'   && typeof window.renderCategorySheet==='function') window.renderCategorySheet();
+  var mp=window._mpop, dm=document.getElementById('drill-modal');
+  if(mp && mp.kind===kind && dm && dm.style.display!=='none' && window._mpopTab!=='cand' && typeof _mpopRender==='function'){
+    mp.cols=_colsOf(kind); _mpopRender();
+  }
+}
+// 머리글 끌어 옮기기 (이 컴퓨터에만 저장)
+(function(){
+  var fromK=null, fromKind=null;
+  function clearMark(){ [].forEach.call(document.querySelectorAll('.col-drop-mark'), function(e){ e.classList.remove('col-drop-mark'); }); }
+  document.addEventListener('dragstart', function(e){
+    var th=e.target&&e.target.closest?e.target.closest('th[data-colk]'):null; if(!th) return;
+    fromK=th.getAttribute('data-colk'); fromKind=th.getAttribute('data-colkind');
+    th.style.opacity='.45';
+    try{ e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',fromK); }catch(_e){}
+  });
+  document.addEventListener('dragend', function(e){
+    var th=e.target&&e.target.closest?e.target.closest('th[data-colk]'):null; if(th) th.style.opacity='';
+    clearMark(); fromK=null; fromKind=null;
+  });
+  document.addEventListener('dragover', function(e){
+    if(!fromK) return;
+    var th=e.target&&e.target.closest?e.target.closest('th[data-colk]'):null;
+    if(!th||th.getAttribute('data-colkind')!==fromKind) return;
+    e.preventDefault(); clearMark(); th.classList.add('col-drop-mark');
+  });
+  document.addEventListener('drop', function(e){
+    if(!fromK) return;
+    var th=e.target&&e.target.closest?e.target.closest('th[data-colk]'):null;
+    if(!th||th.getAttribute('data-colkind')!==fromKind) return;
+    e.preventDefault(); clearMark();
+    var to=th.getAttribute('data-colk'), kind=fromKind, moved=fromK;
+    fromK=null; fromKind=null;
+    if(to===moved) return;
+    var arr=_colOrder(kind), i=arr.indexOf(moved), j=arr.indexOf(to);
+    if(i<0||j<0) return;
+    arr.splice(i,1); arr.splice(j,0,moved);
+    _colOrderSave(kind,arr);
+    _colRerender(kind);
+    if(typeof showTgtToast==='function') showTgtToast('열 순서를 이 컴퓨터에 저장했습니다');
+  });
+  document.addEventListener('click', function(e){
+    var b=e.target&&e.target.closest?e.target.closest('.col-reset-btn'):null; if(!b) return;
+    e.stopPropagation();
+    var kind=b.getAttribute('data-colkind');
+    _colOrderReset(kind); _colRerender(kind);
+    if(typeof showTgtToast==='function') showTgtToast('열 순서를 처음으로 되돌렸습니다');
+  }, true);
+})();
+
 function _mpopVal(m,key,mult){
   var cmp=m.cmp||0,cur=m.cur||0,fp=m.firmPrev||0,fc=m.firmCur||0;
   if(key==='cmp')return cmp;
@@ -5236,12 +5333,8 @@ function _mpopVal(m,key,mult){
   return cur;
 }
 function _mpopThead(cols,st){
-  var h='<tr><th>코스</th>';
-  cols.forEach(function(c){
-    var active=st.key===c.k, arrow=active?(st.dir<0?' ▼':' ▲'):' ↕';
-    h+='<th class="mpop-sort-th" data-mpk="'+c.k+'" style="text-align:right;cursor:pointer;user-select:none;white-space:nowrap;'+(active?'color:#1a73e8':'')+'">'+c.label+'<span style="font-size:10px;color:#9aa0a6">'+arrow+'</span></th>';
-  });
-  return h+'</tr>';
+  var kind=(window._mpop&&window._mpop.kind==='cat')?'cat':'brand';
+  return _theadBy(kind,'코스',st);
 }
 function _mpopRender(){
   var mp=window._mpop; if(!mp)return;
@@ -5277,7 +5370,7 @@ function brandCosPopup(brand){
     '<div class="drill-kpi-item" style="border-color:'+((totGr||0)>=0?'#27ae60':'#d93025')+'"><div class="dv">'+gRow(totGr)+'</div><div class="dl">성장율</div></div>'+
     '<div class="drill-kpi-item" style="border-color:'+(totRate!=null?_brandRateColor(totRate):'#9aa0a6')+'"><div class="dv" style="color:'+(totRate!=null?_brandRateColor(totRate):'#9aa0a6')+'">'+(totRate!=null?totRate.toFixed(1)+'%':'-')+'</div><div class="dl">목표 달성율</div></div>';
   window._mpopSort={key:'cur',dir:-1};
-  window._mpop={cols:_BRAND_MPOP_COLS,mult:1.3,cosList:cosList,tot:tot,metricsRow:_brandMetricsRow,rowAttr:function(c){return 'class="brand-cos-row" data-brand="'+v3_esc(brand)+'" data-cos="'+v3_esc(c.name)+'" style="cursor:pointer" title="클릭: 거래처·상품별 판매현황"';}};
+  window._mpop={cols:_colsOf('brand'),mult:1.3,cosList:cosList,tot:tot,metricsRow:_brandMetricsRow,rowAttr:function(c){return 'class="brand-cos-row" data-brand="'+v3_esc(brand)+'" data-cos="'+v3_esc(c.name)+'" style="cursor:pointer" title="클릭: 거래처·상품별 판매현황"';}};
   window._mpop.kind='brand'; window._mpop.key=brand; window._mpopTab='cos'; if(typeof _mpopUpdateSub==='function')_mpopUpdateSub();
   _mpopRender();
   _openDrillModal();
@@ -5340,27 +5433,8 @@ document.addEventListener('click', function(e){
 
 // ══ 🔆 조명 15대 카테고리(대분류) 현황 (목표 = 전년 × 1.17) ══════════
 var CATEGORY_LIST=['A-벌브(전구형)','EL램프LED','LED DIY(홈조명용)','LED PAR','LED T5','LED 공장등','LED 다운라이트','LED 라인등/등기구','LED 면조명/평판','LED 센서/직부','LED 일자/십자','LED 주차장등(멀티등)','LED 투광기','LED(아크릴)홈조명','T-벌브(원통형)','레일 몸체 / 부속'];
-function _catThead(firstCol){
-  return '<tr><th>'+firstCol+'</th><th style="text-align:right">전년 매출액</th><th style="text-align:right">매출액 목표</th><th style="text-align:right">매출액</th><th style="text-align:right">매출액 증감</th><th style="text-align:right">목표 달성율</th><th style="text-align:right">성장율</th><th style="text-align:right">전년 거래처수</th><th style="text-align:right">거래처수 목표</th><th style="text-align:right">거래처수</th><th style="text-align:right">거래처 달성율</th><th style="text-align:right">거래처수 증감</th></tr>';
-}
-function _catMetricsRow(label, m, trAttr){
-  var target=m.cmp*1.17, diff=m.cur-m.cmp, rate=target>0?(m.cur/target*100):null, gr=growth(m.cur,m.cmp);
-  var fTarget=m.firmPrev*1.17, fdiff=m.firmCur-m.firmPrev, fRate=fTarget>0?(m.firmCur/fTarget*100):null;
-  return '<tr '+(trAttr||'')+'>'
-    +'<td><b>'+v3_esc(label)+'</b></td>'
-    +'<td style="text-align:right;color:#80868b">'+fmtW(m.cmp)+'</td>'
-    +'<td style="text-align:right;color:#1a73e8">'+fmtW(target)+'</td>'
-    +'<td style="text-align:right;font-weight:700">'+fmtW(m.cur)+'</td>'
-    + _brandDiffCell(diff)
-    +'<td style="text-align:right;font-weight:700;color:'+(rate!=null?_brandRateColor(rate):'#9aa0a6')+'">'+(rate!=null?rate.toFixed(1)+'%':'-')+'</td>'
-    +'<td style="text-align:right">'+gRow(gr)+'</td>'
-    +'<td style="text-align:right;color:#80868b">'+m.firmPrev+'개</td>'
-    +'<td style="text-align:right;color:#1a73e8">'+Math.round(fTarget)+'개</td>'
-    +'<td style="text-align:right;font-weight:700">'+m.firmCur+'개</td>'
-    +'<td style="text-align:right;font-weight:700;color:'+(fRate!=null?_brandRateColor(fRate):'#9aa0a6')+'">'+(fRate!=null?fRate.toFixed(1)+'%':'-')+'</td>'
-    + _brandCntDiffCell(fdiff)
-    +'</tr>';
-}
+function _catThead(firstCol){ return _theadBy('cat', firstCol); }
+function _catMetricsRow(label, m, trAttr){ return _metricsRowBy('cat', label, m, trAttr); }
 
 window.renderCategorySheet=function(){
   var tb=document.getElementById('cat-tbody'); if(!tb) return;
@@ -5397,7 +5471,7 @@ function catCosPopup(cat){
     '<div class="drill-kpi-item" style="border-color:'+((totGr||0)>=0?'#27ae60':'#d93025')+'"><div class="dv">'+gRow(totGr)+'</div><div class="dl">성장율</div></div>'+
     '<div class="drill-kpi-item" style="border-color:'+(totRate!=null?_brandRateColor(totRate):'#9aa0a6')+'"><div class="dv" style="color:'+(totRate!=null?_brandRateColor(totRate):'#9aa0a6')+'">'+(totRate!=null?totRate.toFixed(1)+'%':'-')+'</div><div class="dl">목표 달성율</div></div>';
   window._mpopSort={key:'cur',dir:-1};
-  window._mpop={cols:_CAT_MPOP_COLS,mult:1.17,cosList:cosList,tot:tot,metricsRow:_catMetricsRow,rowAttr:function(c){return 'class="lcat-cos-row" data-cat="'+v3_esc(cat)+'" data-cos="'+v3_esc(c.name)+'" style="cursor:pointer" title="클릭: 거래처별 상품내역"';}};
+  window._mpop={cols:_colsOf('cat'),mult:1.17,cosList:cosList,tot:tot,metricsRow:_catMetricsRow,rowAttr:function(c){return 'class="lcat-cos-row" data-cat="'+v3_esc(cat)+'" data-cos="'+v3_esc(c.name)+'" style="cursor:pointer" title="클릭: 거래처별 상품내역"';}};
   window._mpop.kind='cat'; window._mpop.key=cat; window._mpopTab='cos'; if(typeof _mpopUpdateSub==='function')_mpopUpdateSub();
   _mpopRender();
   _openDrillModal();
