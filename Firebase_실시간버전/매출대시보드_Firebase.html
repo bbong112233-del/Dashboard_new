@@ -1303,6 +1303,16 @@ function gRow(g){if(g===null||g===undefined||!isFinite(g))return'<span class="bn
 function rkSp(i){const c=i===0?'r1':i===1?'r2':i===2?'r3':'rn';return`<span class="rk ${c}">${i+1}</span>`;}
 function pbarHtml(pct,color){return`<div class="pbar-w"><div class="pbar"><div class="pbar-f" style="width:${Math.min(100,Math.max(0,pct)).toFixed(1)}%;background:${color}"></div></div><span style="font-size:10px;color:#7a8295">${pct.toFixed(1)}%</span></div>`;}
 function growth(cur,cmp){if(!cmp||cmp<=0)return null;return(cur-cmp)/cmp*100;}
+// ── 날짜는 보는 사람의 달력(로컬) 기준으로 센다 ──
+//   toISOString() 은 UTC 라, 한국에서 0~9시에 등록하면 날짜가 하루 전으로 찍히고
+//   등록 당일 오후면 '1일 경과' 로 보였다. 아래 두 함수로 통일한다.
+function _dLocalISO(d){ d=d?new Date(d):new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); }
+function _dDaysBetween(fromISO, toISO){
+  if(!fromISO||!toISO) return 0;
+  var a=new Date(String(fromISO).slice(0,10)+'T00:00:00'), b=new Date(String(toISO).slice(0,10)+'T00:00:00');
+  if(isNaN(a)||isNaN(b)) return 0;
+  return Math.max(0, Math.round((b-a)/86400000));
+}
 function kpiHtml(lbl,val,chg,note,cls){const sign=chg>=0?'up':'dn';const arr=chg>=0?'▲':'▼';return`<div class="kpi ${cls}"><div class="kpi-lbl">${lbl}</div><div class="kpi-val">${val}</div><div class="kpi-chg ${sign}">${arr} ${Math.abs(chg).toFixed(1)}%</div><div class="kpi-note">${note}</div></div>`;}
 function grpStats(cur,cmp,qty){const gr=growth(cur,cmp)||0;const sign=gr>=0?'▲':'▼';return`<div class="gs"><div class="gs-val">${fmt(cur)}</div><div class="gs-lbl">현재 매출</div></div><div class="gs"><div class="gs-val">${fmt(cmp)}</div><div class="gs-lbl">비교 매출</div></div><div class="gs"><div class="gs-val">${sign}${Math.abs(gr).toFixed(1)}%</div><div class="gs-lbl">성장률</div></div>`;}
 function spotHtml(rank,name,cat,cur,cmp,color){const gr=growth(cur,cmp);return`<div class="spot" style="border-top-color:${color}"><div class="sp-rnk">${rank}</div><div class="sp-name" title="${v3_esc(name)}">${v3_esc(name)}</div><div class="sp-cat">${v3_esc(cat)}</div><div class="sp-val" style="color:${color}">${fmtW(cur)}</div><div class="sp-sub">${gRow(gr)}</div></div>`;}
@@ -3158,7 +3168,7 @@ function actAdd(key, grp, by){
   // 제안 등록일은 등록하는 날이다. 메모를 언제 썼는지와는 무관하다.
   var now = new Date().toISOString();
   e.actions.push({ id:'a_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),
-                   grp:grp||'', by:by||'', date:now.slice(0,10), st:'open', stAt:now,
+                   grp:grp||'', by:by||'', date:_dLocalISO(), st:'open', stAt:now,
                    note:'',                              // 이 제안에 대한 메모·실패 사유
                    history:[{st:'open', at:now, by:by||''}] });   // 상태가 바뀐 기록
   // 잔디 알림은 저장이 끝난 뒤에 보낸다 — 알림이 실패해도 제안은 남아야 한다.
@@ -3247,7 +3257,7 @@ function actStats(){
   Object.keys(window.LS_MGMT||{}).forEach(function(k){
     actList(k).forEach(function(a){
       if(r[a.st]!==undefined) r[a.st]++;
-      if(a.st==='open' && a.date){ r.days += Math.max(0,Math.round((now-new Date(a.date).getTime())/86400000)); r.n++; }
+      if(a.st==='open' && a.date){ r.days += _dDaysBetween(a.date, _dLocalISO()); r.n++; }
     });
   });
   r.avg = r.n ? Math.round(r.days/r.n) : 0;
@@ -3327,7 +3337,7 @@ function lsOpenMemo(key, firmName, actOpt){
       + '<input type="checkbox" id="ls-act-on" style="width:16px;height:16px;accent-color:#1a73e8;cursor:pointer">'
       + '<span style="flex:1"><span style="display:block;font-size:12px;font-weight:800;color:#202124">이 메모를 제안으로 등록 <span style="font-weight:700;color:#1a73e8">(체크 시 등록·잔디 알림)</span></span>'
       + '<span style="display:block;font-size:11px;color:#5f6368;margin-top:2px">품목 <b>'+v3_esc(_ao.grp)+'</b>'
-      + (_ao.by?' \u00b7 담당 <b>'+v3_esc(_ao.by)+'</b>':'')+' \u00b7 등록일 <b>'+new Date().toISOString().slice(0,10)+'</b> \u2014 모두 자동 입력</span></span>'
+      + (_ao.by?' \u00b7 담당 <b>'+v3_esc(_ao.by)+'</b>':'')+' \u00b7 등록일 <b>'+_dLocalISO()+'</b> \u2014 모두 자동 입력</span></span>'
       + '<span style="border:1px solid #c6dafc;background:#e8f0fe;color:#1558d6;border-radius:6px;padding:3px 10px;font-size:11px;font-weight:800;white-space:nowrap">진행 중</span></label>';
   } else if(_actRemain.length){
     // 품목을 고르면 그 품목 제안이 하나 더 붙는다 (안 고르면 일반 메모로만 저장)
@@ -3424,7 +3434,7 @@ function lsExportState(){
     const dataUri = 'data:application/json;charset=utf-8,' + encodeURIComponent(json);
     const a = document.createElement('a');
     a.href = dataUri;
-    a.download = '관리메모_' + new Date().toISOString().slice(0,10) + '.json';
+    a.download = '관리메모_' + _dLocalISO() + '.json';
     a.style.display = 'none';
     document.body.appendChild(a);
     a.click();
@@ -5869,12 +5879,11 @@ function _actRows(){
     var m=_actRowMeta(key);
     if(m.isCos) return;                       // 코스 메모는 거래처 단위가 아니라 제외
     actList(key).forEach(function(a){
-      var startMs=a.date?new Date(a.date).getTime():0;
-      var endMs=(a.st==='open')?now:(a.stAt?new Date(a.stAt).getTime():now);
+      var endDay=(a.st==='open')?_dLocalISO():_dLocalISO(a.stAt||now);
       out.push({ key:key, uid:key+'#'+(a.id||''), act:a, firm:m.firm, cos:m.cos, ind:m.ind,
         grp:a.grp||'', by:a.by||'', date:a.date||'', st:a.st||'open', stAt:a.stAt||'',
         note:String(a.note||''),
-        days: startMs ? Math.max(0, Math.round((endMs-startMs)/86400000)) : 0,
+        days: a.date ? _dDaysBetween(a.date, endDay) : 0,
         memo: String((M[key]||{}).memo||'') });
     });
   });
@@ -7967,7 +7976,7 @@ window.wsExportCsv=function(){
   var blob=new Blob(['﻿'+lines.join('\n')],{type:'text/csv;charset=utf-8;'});
   var a=document.createElement('a');
   a.href=URL.createObjectURL(blob);
-  a.download='품목확대기회_'+(fg?fg.name+'미취급_':'')+new Date().toISOString().slice(0,10)+'.csv';
+  a.download='품목확대기회_'+(fg?fg.name+'미취급_':'')+_dLocalISO()+'.csv';
   a.click();
   setTimeout(function(){URL.revokeObjectURL(a.href);},1000);
 };
