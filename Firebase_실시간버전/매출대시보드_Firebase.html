@@ -156,8 +156,8 @@ tbody td{padding:8px 10px;color:#202124;vertical-align:middle}
 #drill-kpi{display:flex;flex-wrap:nowrap;gap:8px;margin-bottom:14px}
 
 /* ══ DRILL MODAL TABLE ══ */
-#drill-modal table th{padding:7px 10px;white-space:nowrap;font-size:11px}
-#drill-modal table td{padding:7px 10px;white-space:nowrap;font-size:12px}
+#drill-modal table th{padding:7px 8px;white-space:nowrap;font-size:11px}
+#drill-modal table td{padding:7px 8px;white-space:nowrap;font-size:12px}
 #drill-modal table{font-size:12px;table-layout:auto}
 
 /* ══ V3 SORT HEADERS ══ */
@@ -763,7 +763,7 @@ tbody td{padding:8px 10px;color:#202124;vertical-align:middle}
 
 <!-- 드릴다운 모달 -->
 <div id="drill-modal" onclick="if(event.target===this)closeDrill()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center">
-  <div style="background:#fff;border-radius:12px;padding:24px;max-width:1140px;width:95%;max-height:85vh;display:flex;flex-direction:column;overflow:hidden">
+  <div style="background:#fff;border-radius:12px;padding:24px;max-width:min(1600px,96vw);width:96%;max-height:85vh;display:flex;flex-direction:column;overflow:hidden">
     <div style="flex-shrink:0;display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
       <div style="display:flex;align-items:center;gap:10px">
         <button id="drill-back-btn" onclick="drillGoBack()" style="display:none;align-items:center;gap:4px;background:#e8f0fe;border:none;border-radius:7px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;color:#1a73e8;white-space:nowrap">← 뒤로</button>
