@@ -5082,7 +5082,7 @@ function prodSearchGo(){
   var pmap={};
   rows.forEach(function(r){
     var _hn=r.prod && r.prod.toLowerCase().indexOf(q)>=0;
-    var _hc=r.code && String(r.code).toLowerCase().indexOf(q)>=0;
+    var _hc=r.code && String(r.code).toLowerCase().split(' / ').some(function(c){return c.trim()===q;});
     if((!_hn && !_hc) || !r.prod) return;
     var p=pmap[r.prod]; if(!p){ p=pmap[r.prod]={name:r.prod,cur:0,cmp:0,_fc:{},_fp:{},_sc:{},_sp:{},_codes:{}}; }
     p.cur+=r.tc||0; p.cmp+=r.tcp||0;
