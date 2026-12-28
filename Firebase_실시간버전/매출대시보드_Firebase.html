@@ -425,7 +425,7 @@ th.col-move-th:active{cursor:grabbing}
     <div style="display:flex;align-items:center;gap:6px;margin-left:auto;padding:0 4px">
       <input id="search-firm" list="dl-firms" onfocus="window.searchRefreshLists&&window.searchRefreshLists()" onkeydown="if(event.key==='Enter')window.firmSearchGo()" placeholder="🔎 거래처 검색" style="width:120px;padding:6px 9px;border:1px solid #dadce0;border-radius:8px;font-size:12px;outline:none">
       <button onclick="window.firmSearchGo()" style="padding:6px 11px;background:#e8f0fe;border:none;border-radius:8px;font-size:12px;font-weight:700;color:#1a73e8;cursor:pointer;white-space:nowrap">거래처</button>
-      <input id="search-prod" list="dl-prods" onfocus="window.searchRefreshLists&&window.searchRefreshLists()" onkeydown="if(event.key==='Enter')window.prodSearchGo()" placeholder="🔎 상품명 검색" style="width:120px;padding:6px 9px;border:1px solid #dadce0;border-radius:8px;font-size:12px;outline:none">
+      <input id="search-prod" list="dl-prods" onfocus="window.searchRefreshLists&&window.searchRefreshLists()" onkeydown="if(event.key==='Enter')window.prodSearchGo()" placeholder="🔎 상품명·코드 검색" style="width:120px;padding:6px 9px;border:1px solid #dadce0;border-radius:8px;font-size:12px;outline:none">
       <button onclick="window.prodSearchGo()" style="padding:6px 11px;background:#fef7e0;border:none;border-radius:8px;font-size:12px;font-weight:700;color:#b06000;cursor:pointer;white-space:nowrap">상품</button>
       <datalist id="dl-firms"></datalist>
       <datalist id="dl-prods"></datalist>
@@ -1346,7 +1346,7 @@ function parseExcel(wb){
   const gRow=raw[hIdx-1]||[];
 
   function ci(name){for(let i=0;i<hRow.length;i++)if(String(hRow[i]||'').trim()===name)return i;return -1;}
-  const C_COS=ci('코스'),C_IND=ci('업종군'),C_FIRM=ci('거래처명'),C_CAT=ci('카테고리'),C_SPEC=ci('규격'),C_PROD=ci('상품명'),C_BRAND=ci('브랜드');
+  const C_COS=ci('코스'),C_IND=ci('업종군'),C_FIRM=ci('거래처명'),C_CAT=ci('카테고리'),C_SPEC=ci('규격'),C_PROD=ci('상품명'),C_BRAND=ci('브랜드'),C_CODE=ci('상품코드');
   const C_MID=ci('중분류');
   const C_MAJOR=(function(){
     for(let i=0;i<hRow.length;i++){ if(String(hRow[i]||'').trim()==='대분류') return i; }
@@ -1401,6 +1401,9 @@ function parseExcel(wb){
   const hasGrandRow=grandIdx>=0;
   const dataStart=hasGrandRow?grandIdx+1:hIdx+1;
 
+  // ── 규격의 지역 태그 제거(본사/지방 통합용) ──
+  const _REGION_TAG=/\s*\[(강원|대구|부산|수도권|제주|중부|호남)\]\s*/g;
+  function _normSpec(s){ return String(s||'').replace(_REGION_TAG,' ').replace(/\s+/g,' ').trim(); }
   // Parse data rows
   const rows=[];
   let lastCos='', nFilled=0, nSkipped=0;
@@ -1415,7 +1418,7 @@ function parseExcel(wb){
     // 거래처명이 없는 행은 코스 소계·요약 행이다 — 함께 더하면 합계가 두 배가 된다
     if(C_FIRM>=0&&!firmVal){ nSkipped++; continue; }
     rows.push({
-      cos:cosVal, ind:gs(r,C_IND).trim(), firm:firmVal, cat:gs(r,C_CAT).trim(), mid:gs(r,C_MID).trim(), spec:gs(r,C_SPEC).trim(), prod:gs(r,C_PROD).trim(), brand:gs(r,C_BRAND).trim(), major:gs(r,C_MAJOR).trim(),
+      cos:cosVal, ind:gs(r,C_IND).trim(), firm:firmVal, cat:gs(r,C_CAT).trim(), mid:gs(r,C_MID).trim(), spec:_normSpec(gs(r,C_SPEC)), prod:gs(r,C_PROD).trim(), brand:gs(r,C_BRAND).trim(), code:(C_CODE>=0?gs(r,C_CODE).trim():''), major:gs(r,C_MAJOR).trim(),
       tc: gn(r,tcB+OT.cur), tcp:gn(r,tcB+OT.cmp), tq: gn(r,tcB+OT.qty), tqp:gn(r,tcB+OT.qtyp),
       wc: gn(r,wB+OW.cur),  wcp:gn(r,wB+OW.cmp),  wq: gn(r,wB+OW.qty),  wqp:gn(r,wB+OW.qtyp),
       lc: gn(r,lB+OL.cur),  lcp:gn(r,lB+OL.cmp),  lq: gn(r,lB+OL.qty),  lqp:gn(r,lB+OL.qtyp),
@@ -1423,6 +1426,24 @@ function parseExcel(wb){
       rc: gn(r,rB+OR.cur),  rcp:gn(r,rB+OR.cmp),  rq: gn(r,rB+OR.qty),  rqp:gn(r,rB+OR.qtyp),
     });
   }
+
+  // ── 본사/지방(지역) 코드 분리 상품 병합: 정규화 규격 기준 합산, 코드 병기 ──
+  (function(){
+    const _m=new Map(), _out=[];
+    for(const r of rows){
+      const k=[r.cos,r.ind,r.firm,r.cat,r.major,r.mid,r.prod,r.spec,r.brand].join('\u0001');
+      let e=_m.get(k);
+      if(!e){ e=r; e._codes=r.code?[r.code]:[]; _out.push(e); _m.set(k,e); continue; }
+      e.tc+=r.tc;e.tcp+=r.tcp;e.tq+=r.tq;e.tqp+=r.tqp;
+      e.wc+=r.wc;e.wcp+=r.wcp;e.wq+=r.wq;e.wqp+=r.wqp;
+      e.lc+=r.lc;e.lcp+=r.lcp;e.lq+=r.lq;e.lqp+=r.lqp;
+      e.mc+=r.mc;e.mcp+=r.mcp;e.mq+=r.mq;e.mqp+=r.mqp;
+      e.rc+=r.rc;e.rcp+=r.rcp;e.rq+=r.rq;e.rqp+=r.rqp;
+      if(r.code && e._codes.indexOf(r.code)<0) e._codes.push(r.code);
+    }
+    _out.forEach(e=>{ e.code=(e._codes||[]).join(' / '); delete e._codes; });
+    rows.length=0; Array.prototype.push.apply(rows,_out);
+  })();
 
   // Grand totals: use grand total row if exists, else compute from data (single pass)
   let grand;
@@ -2707,7 +2728,7 @@ function _renderDrillTable(){
       const rate2=d.cmp>0?(d.cur/d.cmp*100).toFixed(1):'-';
       const rc2=rate2!=='-'?(parseFloat(rate2)>=100?'#0f9d58':parseFloat(rate2)>=80?'#f9ab00':'#d93025'):'#9aa0a6';
       return'<tr><td>'+rkSp(i)+'</td><td style="font-weight:600">'+d.name+'</td>'+
-        '<td style="color:#5f6368;font-size:11px">'+(d.spec||'-')+'</td>'+
+        '<td style="color:#5f6368;font-size:11px">'+(d.spec||'-')+(d.code?' <span style="color:#9aa0a6">#'+v3_esc(d.code)+'</span>':'')+'</td>'+
         '<td style="text-align:right;font-weight:700">'+fmtW(d.cur)+'</td>'+
         '<td style="text-align:right;color:#80868b">'+fmtW(d.cmp)+'</td>'+
         '<td style="text-align:right;color:'+(diff>=0?'#27ae60':'#d93025')+'">'+(diff>=0?'+':'')+Math.round(diff).toLocaleString()+'원</td>'+
@@ -4307,7 +4328,7 @@ function showLsGrpProds(firm, cos, ind, grpKey){
     const nm=r.prod||'(상품명 없음)';
     const sp=r.spec||'';
     const k=nm+'||'+sp;
-    if(!prodMap[k])prodMap[k]={name:nm,spec:sp,cur:0,cmp:0};
+    if(!prodMap[k])prodMap[k]={name:nm,spec:sp,code:(r.code||''),cur:0,cmp:0};
     prodMap[k].cur+=(r[cfg.cur]||0);
     prodMap[k].cmp+=(r[cfg.cmp]||0);
   });
@@ -4731,7 +4752,7 @@ function showHsGrpProds(firm, cos, ind, grpKey){
     const nm=r.prod||'(상품명 없음)';
     const sp=r.spec||'';
     const k=nm+'||'+sp;
-    if(!prodMap[k])prodMap[k]={name:nm,spec:sp,cur:0,cmp:0};
+    if(!prodMap[k])prodMap[k]={name:nm,spec:sp,code:(r.code||''),cur:0,cmp:0};
     prodMap[k].cur+=(r[cfg.cur]||0);
     prodMap[k].cmp+=(r[cfg.cmp]||0);
   });
@@ -5060,13 +5081,16 @@ function prodSearchGo(){
   if(!q) return;
   var pmap={};
   rows.forEach(function(r){
-    if(!r.prod || r.prod.toLowerCase().indexOf(q)<0) return;
-    var p=pmap[r.prod]; if(!p){ p=pmap[r.prod]={name:r.prod,cur:0,cmp:0,_fc:{},_fp:{},_sc:{},_sp:{}}; }
+    var _hn=r.prod && r.prod.toLowerCase().indexOf(q)>=0;
+    var _hc=r.code && String(r.code).toLowerCase().indexOf(q)>=0;
+    if((!_hn && !_hc) || !r.prod) return;
+    var p=pmap[r.prod]; if(!p){ p=pmap[r.prod]={name:r.prod,cur:0,cmp:0,_fc:{},_fp:{},_sc:{},_sp:{},_codes:{}}; }
     p.cur+=r.tc||0; p.cmp+=r.tcp||0;
+    if(r.code) String(r.code).split(' / ').forEach(function(c){ if(c) p._codes[c]=1; });
     if((r.tc||0)>0){ if(r.firm)p._fc[r.firm]=1; p._sc[r.spec||'(기본)']=1; }
     if((r.tcp||0)>0){ if(r.firm)p._fp[r.firm]=1; p._sp[r.spec||'(기본)']=1; }
   });
-  var cands=Object.keys(pmap).map(function(k){var p=pmap[k];return {name:p.name,cur:p.cur,cmp:p.cmp,firmCur:Object.keys(p._fc).length,firmPrev:Object.keys(p._fp).length,specCur:Object.keys(p._sc).length,specPrev:Object.keys(p._sp).length};}).sort(function(a,b){return b.cmp-a.cmp;});
+  var cands=Object.keys(pmap).map(function(k){var p=pmap[k];return {name:p.name,code:Object.keys(p._codes||{}).join(' / '),cur:p.cur,cmp:p.cmp,firmCur:Object.keys(p._fc).length,firmPrev:Object.keys(p._fp).length,specCur:Object.keys(p._sc).length,specPrev:Object.keys(p._sp).length};}).sort(function(a,b){return b.cmp-a.cmp;});
   if(!cands.length){ alert('일치하는 상품이 없습니다: '+raw); return; }
   _searchProdPicker(cands, raw);
 }
@@ -5079,7 +5103,7 @@ function _searchProdPicker(cands, q){
   document.getElementById('drill-thead').innerHTML='<tr><th>상품명</th><th style="text-align:right">현재 매출</th><th style="text-align:right">전년 매출</th><th style="text-align:right">성장률</th><th style="text-align:right">거래처수<br><span style=\'font-size:9px;color:#9aa0a6\'>올해/작년</span></th><th style="text-align:right">규격수<br><span style=\'font-size:9px;color:#9aa0a6\'>올해/작년</span></th></tr>';
   document.getElementById('drill-tbody').innerHTML=cands.map(function(c){
     return '<tr class="srch-prod-row" data-prod="'+v3_esc(c.name)+'" style="cursor:pointer" title="클릭: 판매 거래처">'
-      +'<td><b>'+v3_esc(c.name)+'</b></td>'
+      +'<td><b>'+v3_esc(c.name)+'</b>'+(c.code?' <span style="font-size:10px;color:#9aa0a6">#'+v3_esc(c.code)+'</span>':'')+'</td>'
       +'<td style="text-align:right;font-weight:700">'+fmtW(c.cur)+'</td>'
       +'<td style="text-align:right;color:#80868b">'+fmtW(c.cmp)+'</td>'
       +'<td style="text-align:right">'+gRow(growth(c.cur,c.cmp))+'</td>'
@@ -5661,7 +5685,7 @@ function showRegFirmGrpProds(firm, cos, grpKey){
   const prodMap={};
   src.forEach(r=>{
     const nm=r.prod||'(상품명 없음)';const sp=r.spec||'';const k=nm+'||'+sp;
-    if(!prodMap[k])prodMap[k]={name:nm,spec:sp,cur:0,cmp:0};
+    if(!prodMap[k])prodMap[k]={name:nm,spec:sp,code:(r.code||''),cur:0,cmp:0};
     prodMap[k].cur+=(r[cfg.cur]||0);prodMap[k].cmp+=(r[cfg.cmp]||0);
   });
   const prods=Object.values(prodMap).sort((a,b)=>b.cur-a.cur);
