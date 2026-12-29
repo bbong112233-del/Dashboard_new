@@ -4961,7 +4961,13 @@ function showRegionGrpFirms(cosName, grpKey){
 
 // ── 지역별 거래처 판매내역 팝업 ──
 // ══ 🔎 거래처/상품 검색 (메모 관리 헤더) ══════════════════════════
-function _searchRows(){ return (typeof GDATA!=='undefined' && GDATA.allRows && GDATA.allRows.length) ? GDATA.allRows : (window._allRows||[]); }
+function _searchRows(){
+  var all=(typeof GDATA!=='undefined' && GDATA.allRows && GDATA.allRows.length) ? GDATA.allRows : (window._allRows||[]);
+  var sel=window._dashSelectedCos, ind=window._dashSelectedInd;
+  var out=(sel&&sel.size>0)?all.filter(function(r){return sel.has((r.cos||'').trim());}):all;
+  if(ind&&ind.size>0) out=out.filter(function(r){return ind.has((r.ind||'').trim());});
+  return out;
+}
 
 function searchRefreshLists(){
   var rows=_searchRows(); if(!rows.length) return;
