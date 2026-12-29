@@ -4962,7 +4962,8 @@ function showRegionGrpFirms(cosName, grpKey){
 // ── 지역별 거래처 판매내역 팝업 ──
 // ══ 🔎 거래처/상품 검색 (메모 관리 헤더) ══════════════════════════
 function _searchRows(){
-  var all=(typeof GDATA!=='undefined' && GDATA.allRows && GDATA.allRows.length) ? GDATA.allRows : (window._allRows||[]);
+  // 검색은 항상 원본 전체에서 현재 코스/업종 필터를 직접 적용 (GDATA.allRows 상태에 의존하지 않음)
+  var all=(window._allRows&&window._allRows.length)?window._allRows:((typeof GDATA!=='undefined'&&GDATA.allRows)?GDATA.allRows:[]);
   var sel=window._dashSelectedCos, ind=window._dashSelectedInd;
   var out=(sel&&sel.size>0)?all.filter(function(r){return sel.has((r.cos||'').trim());}):all;
   if(ind&&ind.size>0) out=out.filter(function(r){return ind.has((r.ind||'').trim());});
