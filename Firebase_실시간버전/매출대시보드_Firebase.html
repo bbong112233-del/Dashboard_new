@@ -5091,18 +5091,26 @@ function prodSearchGo(){
   var el=document.getElementById('search-prod'); var raw=el?el.value.trim():''; var q=raw.toLowerCase();
   if(el) el.value='';
   if(!q) return;
+  // 1) 쿼리에 매칭되는 '상품명' 집합 — 코드→상품 식별은 '전체 데이터'에서 (코드가 어느 업종/지역 행에 있든 상품을 찾음)
+  var _full=(window._allRows&&window._allRows.length)?window._allRows:rows;
+  var matched={};
+  _full.forEach(function(r){
+    if(!r.prod) return;
+    var _hn=r.prod.toLowerCase().indexOf(q)>=0;
+    var _hc=r.code && String(r.code).toLowerCase().split(' / ').some(function(c){return c.trim()===q;});
+    if(_hn||_hc) matched[r.prod]=1;
+  });
+  // 2) 매칭된 상품은 '상품명 전체' 기준으로 합산 (검색한 코드가 붙은 행만이 아니라 상품 전체)
   var pmap={};
   rows.forEach(function(r){
-    var _hn=r.prod && r.prod.toLowerCase().indexOf(q)>=0;
-    var _hc=r.code && String(r.code).toLowerCase().split(' / ').some(function(c){return c.trim()===q;});
-    if((!_hn && !_hc) || !r.prod) return;
+    if(!r.prod || !matched[r.prod]) return;
     var p=pmap[r.prod]; if(!p){ p=pmap[r.prod]={name:r.prod,cur:0,cmp:0,_fc:{},_fp:{},_sc:{},_sp:{},_codes:{}}; }
     p.cur+=r.tc||0; p.cmp+=r.tcp||0;
     if(r.code) String(r.code).split(' / ').forEach(function(c){ if(c) p._codes[c]=1; });
     if((r.tc||0)>0){ if(r.firm)p._fc[r.firm]=1; p._sc[r.spec||'(기본)']=1; }
     if((r.tcp||0)>0){ if(r.firm)p._fp[r.firm]=1; p._sp[r.spec||'(기본)']=1; }
   });
-  var cands=Object.keys(pmap).map(function(k){var p=pmap[k];return {name:p.name,code:Object.keys(p._codes||{}).join(' / '),cur:p.cur,cmp:p.cmp,firmCur:Object.keys(p._fc).length,firmPrev:Object.keys(p._fp).length,specCur:Object.keys(p._sc).length,specPrev:Object.keys(p._sp).length};}).sort(function(a,b){return b.cmp-a.cmp;});
+  var cands=Object.keys(pmap).map(function(k){var p=pmap[k];return {name:p.name,code:(function(cs){cs=Object.keys(cs||{});return cs.length<=3?cs.join(' / '):(cs.slice(0,3).join(' / ')+' 외 '+(cs.length-3));})(p._codes),cur:p.cur,cmp:p.cmp,firmCur:Object.keys(p._fc).length,firmPrev:Object.keys(p._fp).length,specCur:Object.keys(p._sc).length,specPrev:Object.keys(p._sp).length};}).sort(function(a,b){return b.cmp-a.cmp;});
   if(!cands.length){ alert('일치하는 상품이 없습니다: '+raw); return; }
   _searchProdPicker(cands, raw);
 }
