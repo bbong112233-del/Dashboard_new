@@ -5117,8 +5117,9 @@ function _searchProdPicker(cands, q){
 // ── 상품 → 판매 거래처 목록 (전체 상품군 합산) ──
 function _spfTh(key,label){
   var st=window._spfSort||{key:'cmp',dir:-1};
-  var ar=st.key===key?(st.dir<0?' ▼':' ▲'):'';
-  return '<th class="spf-sort-th" data-k="'+key+'" style="text-align:right;cursor:pointer;user-select:none;'+(st.key===key?'color:#1a73e8':'')+'">'+label+ar+'</th>';
+  var active=st.key===key;
+  var ar=active?(st.dir<0?' ▼':' ▲'):' ⇅';
+  return '<th class="spf-sort-th" data-k="'+key+'" style="text-align:right;cursor:pointer;user-select:none;'+(active?'color:#1a73e8;font-weight:700':'')+'">'+label+'<span style="color:'+(active?'#1a73e8':'#adb5bd')+';font-size:11px;font-weight:400">'+ar+'</span></th>';
 }
 function _spfRender(){
   var firms=(window._spfFirms||[]).slice();
