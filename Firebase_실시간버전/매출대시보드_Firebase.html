@@ -5115,26 +5115,47 @@ function _searchProdPicker(cands, q){
   _openDrillModal();
 }
 // ── 상품 → 판매 거래처 목록 (전체 상품군 합산) ──
+function _spfTh(key,label){
+  var st=window._spfSort||{key:'cmp',dir:-1};
+  var ar=st.key===key?(st.dir<0?' ▼':' ▲'):'';
+  return '<th class="spf-sort-th" data-k="'+key+'" style="text-align:right;cursor:pointer;user-select:none;'+(st.key===key?'color:#1a73e8':'')+'">'+label+ar+'</th>';
+}
+function _spfRender(){
+  var firms=(window._spfFirms||[]).slice();
+  var st=window._spfSort||{key:'cmp',dir:-1};
+  firms.sort(function(a,b){
+    var va,vb;
+    if(st.key==='zero'){ var za=a.cur===0?0:1, zb=b.cur===0?0:1; if(za!==zb)return za-zb; return b.cmp-a.cmp; }
+    else if(st.key==='gr'){ va=growth(a.cur,a.cmp); vb=growth(b.cur,b.cmp); if(va==null&&vb==null)return 0; if(va==null)return 1; if(vb==null)return -1; }
+    else if(st.key==='cur'){ va=a.cur; vb=b.cur; }
+    else if(st.key==='qty'){ va=a.qty; vb=b.qty; }
+    else { va=a.cmp; vb=b.cmp; }
+    return st.dir*(va-vb);
+  });
+  document.getElementById('drill-thead').innerHTML='<tr><th>거래처명</th><th>코스</th>'+_spfTh('cur','현재 매출')+_spfTh('cmp','전년 매출')+_spfTh('gr','성장률')+_spfTh('qty','수량')+'</tr>';
+  document.getElementById('drill-tbody').innerHTML=firms.map(function(d){
+    return '<tr class="srch-prodfirm-row" data-firm="'+v3_esc(d.firm)+'" data-cos="'+v3_esc(d.cos)+'" style="cursor:pointer" title="클릭: 거래처 판매 내역"><td><b>'+v3_esc(d.firm)+'</b></td><td style="text-align:center">'+v3_esc(d.cos)+'</td><td style="text-align:right;font-weight:700">'+fmtW(d.cur)+'</td><td style="text-align:right;color:#80868b">'+fmtW(d.cmp)+'</td><td style="text-align:right">'+gRow(growth(d.cur,d.cmp))+'</td><td style="text-align:right">'+Math.round(d.qty).toLocaleString()+'</td></tr>';
+  }).join('')||'<tr><td colspan="6" style="text-align:center;padding:20px;color:#9aa0a6">판매 거래처가 없습니다</td></tr>';
+}
 function searchProdFirms(prod){
   var rows=_searchRows().filter(function(r){return r.prod===prod;});
   var map={};
   rows.forEach(function(r){ var k=r.firm+'|||'+r.cos; if(!map[k])map[k]={firm:r.firm,cos:r.cos,cur:0,cmp:0,qty:0}; map[k].cur+=r.tc||0; map[k].cmp+=r.tcp||0; map[k].qty+=r.tq||0; });
-  var firms=Object.keys(map).map(function(k){return map[k];}).sort(function(a,b){return b.cmp-a.cmp;});
+  var firms=Object.keys(map).map(function(k){return map[k];});
   var totCur=firms.reduce(function(s,d){return s+d.cur;},0), totCmp=firms.reduce(function(s,d){return s+d.cmp;},0);
   var gr=growth(totCur,totCmp);
   _drillBack=window._searchLastProdPicker||null;
   document.getElementById('drill-back-btn').style.display=_drillBack?'inline-flex':'none';
   document.getElementById('drill-title').textContent=prod;
-  document.getElementById('drill-sub').textContent='판매 거래처 '+firms.length+'개 · 전체 상품군 · 전년 매출 순 · 거래처 클릭 시 판매 내역';
+  document.getElementById('drill-sub').textContent='판매 거래처 '+firms.length+'개 · 전체 상품군 · 헤더 클릭 시 정렬 · 기본: 현재매출 0 우선 · 거래처 클릭 시 판매 내역';
   document.getElementById('drill-kpi').innerHTML=
     '<div class="drill-kpi-item" style="border-color:#1a73e8"><div class="dv">'+fmtW(totCur)+'</div><div class="dl">현재 매출</div></div>'+
     '<div class="drill-kpi-item" style="border-color:#80868b"><div class="dv">'+fmtW(totCmp)+'</div><div class="dl">전년 매출</div></div>'+
     '<div class="drill-kpi-item" style="border-color:'+((gr||0)>=0?'#27ae60':'#d93025')+'"><div class="dv">'+gRow(gr)+'</div><div class="dl">성장률</div></div>'+
     '<div class="drill-kpi-item" style="border-color:#7a8295"><div class="dv">'+firms.length+'개</div><div class="dl">거래처 수</div></div>';
-  document.getElementById('drill-thead').innerHTML='<tr><th>거래처명</th><th>코스</th><th style="text-align:right">현재 매출</th><th style="text-align:right">전년 매출</th><th style="text-align:right">성장률</th><th style="text-align:right">수량</th></tr>';
-  document.getElementById('drill-tbody').innerHTML=firms.map(function(d){
-    return '<tr class="srch-prodfirm-row" data-firm="'+v3_esc(d.firm)+'" data-cos="'+v3_esc(d.cos)+'" style="cursor:pointer" title="클릭: 거래처 판매 내역"><td><b>'+v3_esc(d.firm)+'</b></td><td style="text-align:center">'+v3_esc(d.cos)+'</td><td style="text-align:right;font-weight:700">'+fmtW(d.cur)+'</td><td style="text-align:right;color:#80868b">'+fmtW(d.cmp)+'</td><td style="text-align:right">'+gRow(growth(d.cur,d.cmp))+'</td><td style="text-align:right">'+Math.round(d.qty).toLocaleString()+'</td></tr>';
-  }).join('')||'<tr><td colspan="6" style="text-align:center;padding:20px;color:#9aa0a6">판매 거래처가 없습니다</td></tr>';
+  window._spfFirms=firms; window._spfProd=prod;
+  window._spfSort=window._spfSort||{key:'zero',dir:-1};
+  _spfRender();
   window._searchLastProdFirms=function(){ searchProdFirms(prod); };
   _openDrillModal();
 }
@@ -5164,6 +5185,7 @@ window.drillFirmMemo=function(firm){
 document.addEventListener('click', function(e){
   if(!e.target.closest) return;
   var t;
+  if(t=e.target.closest('.spf-sort-th')){ var _k=t.getAttribute('data-k'); var _st=window._spfSort||{key:'cmp',dir:-1}; if(_st.key===_k){ _st.dir=-_st.dir; } else { _st.key=_k; _st.dir=-1; } window._spfSort=_st; _spfRender(); return; }
   if(t=e.target.closest('.drill-firm-memo')){ window.drillFirmMemo(t.getAttribute('data-firm')); return; }
   if(t=e.target.closest('.srch-firm-memo')){ window.searchFirmMemo(t.getAttribute('data-firm'), t.getAttribute('data-cos')); return; }
   if(t=e.target.closest('.srch-firm-row')){ window._searchFirmDetailBack=window._searchLastFirmPicker||null; searchFirmDetail(t.getAttribute('data-firm'), t.getAttribute('data-cos')); return; }
