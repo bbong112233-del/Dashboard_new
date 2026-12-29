@@ -1406,19 +1406,24 @@ function parseExcel(wb){
   function _normSpec(s){ return String(s||'').replace(_REGION_TAG,' ').replace(/\s+/g,' ').trim(); }
   // Parse data rows
   const rows=[];
-  let lastCos='', nFilled=0, nSkipped=0;
+  let lastCos='', lastInd='', nFilled=0, nSkipped=0;
   for(let i=dataStart;i<raw.length;i++){
     const r=raw[i];
     if(!r)continue;
     let cosVal=gs(r,cosIdx).trim();
+    const _newCosBlock=!!cosVal;
     // 코스를 첫 행에만 표시하는 피벗(병합 셀) 대응 — 비면 위 행의 코스를 이어받는다
     if(cosVal) lastCos=cosVal; else if(lastCos){ cosVal=lastCos; nFilled++; }
     if(!cosVal||cosVal==='총합계')continue;
+    // 업종군도 병합 셀이면 빈 칸을 윗값으로 이어받는다 (새 코스 블록에서는 초기화)
+    let indVal=gs(r,C_IND).trim();
+    if(_newCosBlock) lastInd='';
+    if(indVal) lastInd=indVal; else if(lastInd) indVal=lastInd;
     const firmVal=C_FIRM>=0?gs(r,C_FIRM).trim():'';
     // 거래처명이 없는 행은 코스 소계·요약 행이다 — 함께 더하면 합계가 두 배가 된다
     if(C_FIRM>=0&&!firmVal){ nSkipped++; continue; }
     rows.push({
-      cos:cosVal, ind:gs(r,C_IND).trim(), firm:firmVal, cat:gs(r,C_CAT).trim(), mid:gs(r,C_MID).trim(), spec:_normSpec(gs(r,C_SPEC)), prod:gs(r,C_PROD).trim(), brand:gs(r,C_BRAND).trim(), code:(C_CODE>=0?gs(r,C_CODE).trim():''), major:gs(r,C_MAJOR).trim(),
+      cos:cosVal, ind:indVal, firm:firmVal, cat:gs(r,C_CAT).trim(), mid:gs(r,C_MID).trim(), spec:_normSpec(gs(r,C_SPEC)), prod:gs(r,C_PROD).trim(), brand:gs(r,C_BRAND).trim(), code:(C_CODE>=0?gs(r,C_CODE).trim():''), major:gs(r,C_MAJOR).trim(),
       tc: gn(r,tcB+OT.cur), tcp:gn(r,tcB+OT.cmp), tq: gn(r,tcB+OT.qty), tqp:gn(r,tcB+OT.qtyp),
       wc: gn(r,wB+OW.cur),  wcp:gn(r,wB+OW.cmp),  wq: gn(r,wB+OW.qty),  wqp:gn(r,wB+OW.qtyp),
       lc: gn(r,lB+OL.cur),  lcp:gn(r,lB+OL.cmp),  lq: gn(r,lB+OL.qty),  lqp:gn(r,lB+OL.qtyp),
